@@ -1,8 +1,9 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, radii, spacing } from '@/src/theme';
 
-export function Page({ children }: PropsWithChildren) { return <View style={styles.page}>{children}</View>; }
+export function Page({ children }: PropsWithChildren) { return <SafeAreaView edges={['top']} style={styles.page}>{children}</SafeAreaView>; }
 export function Card({ children, style }: PropsWithChildren<{ style?: object }>) { return <View style={[styles.card, style]}>{children}</View>; }
 export function Heading({ title, detail }: { title: string; detail?: string }) { return <View style={styles.heading}><Text style={styles.title}>{title}</Text>{detail ? <Text style={styles.muted}>{detail}</Text> : null}</View>; }
 export function ActionButton({ label, onPress }: { label: string; onPress?: () => void }) { return <Pressable accessibilityRole="button" onPress={onPress} style={styles.button}><Text style={styles.buttonText}>{label}</Text></Pressable>; }
