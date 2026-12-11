@@ -21,17 +21,18 @@ describe('database migrations', () => {
   it('creates the initial schema transactionally and records its version', async () => {
     const fake = makeDatabase();
     await migrateDatabase(fake.db);
-    expect(fake.getVersion()).toBe(1);
-    expect(fake.db.withTransactionAsync).toHaveBeenCalledTimes(1);
+    expect(fake.getVersion()).toBe(2);
+    expect(fake.db.withTransactionAsync).toHaveBeenCalledTimes(2);
     const schema = fake.statements.join('\n');
     for (const table of ['user_profiles', 'fitness_goals', 'exercises', 'workout_plans', 'workout_sessions', 'workout_sets', 'foods', 'meals', 'food_logs', 'nutrition_targets', 'body_metrics', 'recovery_logs', 'achievements']) {
       expect(schema).toContain(`CREATE TABLE ${table}`);
     }
     expect(schema).toContain('PRAGMA foreign_keys = ON');
+    expect(schema).toContain('CREATE TABLE water_logs');
   });
 
   it('does not rerun an already applied migration', async () => {
-    const fake = makeDatabase(1);
+    const fake = makeDatabase(2);
     await migrateDatabase(fake.db);
     expect(fake.db.withTransactionAsync).not.toHaveBeenCalled();
   });

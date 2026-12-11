@@ -7,5 +7,5 @@
 - `npx expo config --type public` — resolved Expo configuration.
 - `npx expo start` — start Metro; use Expo Go or a development build on Android.
 
-## Stage 1 validation status
-TypeScript, Expo lint, Jest migration tests against both an in-memory adapter and Node's SQLite engine, Expo's package compatibility check, resolved app configuration, Android bundle export, and Metro startup pass. The Metro server reached `http://localhost:8099`. Physical Android hardware remains unverified.
+## Stage 2 validation status
+TypeScript, Expo lint, all 18 Jest tests in 3 suites, Expo config/package compatibility checks, Android bundle export, and Metro startup pass. Tests exercise real SQLite migration from v1, idempotent local profile/catalog initialization, food search/custom CRUD/protected deletion, meal create/edit/move/delete and nutrition/name snapshots, manual targets, water CRUD, calculation precision and validation, local-date history, missing-day averages, target consistency, and close/reopen persistence. Physical Android interaction with Expo SQLite remains unverified.

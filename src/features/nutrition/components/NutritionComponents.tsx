@@ -1,0 +1,65 @@
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActionButton, Card, EmptyState, Heading, ProgressBar } from '@/src/components/ui';
+import { colors, radii } from '@/src/theme';
+import { progressPercent, remaining } from '../services/calculations';
+import type { Food, FoodLog, MealSummary, NutritionTarget, WaterLog, WeeklyNutrition } from '../types';
+
+const styles = StyleSheet.create({ title: { color: colors.text, fontSize: 16, fontWeight: '700' }, value: { color: colors.text, fontSize: 26, fontWeight: '800' }, muted: { color: colors.muted, fontSize: 12 }, accent: { color: colors.accent, fontWeight: '700' }, row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }, chip: { borderWidth: 1, borderColor: colors.border, borderRadius: radii.pill, minHeight: 40, paddingHorizontal: 13, justifyContent: 'center' }, buttonText: { color: colors.accent, fontSize: 13, fontWeight: '700' }, macro: { flex: 1, minWidth: 90, gap: 7 }, inline: { flexDirection: 'row', gap: 14, alignItems: 'center' }, input: { backgroundColor: colors.backgroundSecondary, borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm, padding: 12, minHeight: 46, color: colors.text, flex: 1 }, log: { borderTopWidth: 1, borderColor: colors.border, paddingTop: 10, gap: 6 }, small: { color: colors.muted, fontSize: 11 }, barTrack: { height: 74, flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backgroundSecondary, borderRadius: 8, overflow: 'hidden' }, bar: { backgroundColor: colors.accent, minHeight: 3, borderTopLeftRadius: 8, borderTopRightRadius: 8 }, chartLabel: { color: colors.muted, fontSize: 9, textAlign: 'center', marginTop: 5 },
+});
+
+export function DateSelector({ label, onPrevious, onNext, canGoNext }: { label: string; onPrevious: () => void; onNext: () => void; canGoNext: boolean }) {
+  return <View style={styles.row}><Pressable accessibilityRole="button" accessibilityLabel="Previous day" onPress={onPrevious} style={styles.chip}><Text style={styles.title}>‹</Text></Pressable><Text style={styles.title}>{label}</Text><Pressable accessibilityRole="button" accessibilityLabel="Next day" disabled={!canGoNext} onPress={onNext} style={[styles.chip, !canGoNext && { opacity: 0.35 }]}><Text style={styles.title}>›</Text></Pressable></View>;
+}
+
+export function CalorieProgressCard({ consumed, target, onSetTarget }: { consumed: number; target: NutritionTarget | null; onSetTarget: () => void }) {
+  if (!target) return <Card><Heading title="Daily calories"/><Text style={styles.muted}>Set your own daily target to track progress. FORGE does not guess personal calorie needs.</Text><ActionButton label="Set nutrition targets" onPress={onSetTarget}/><Text style={styles.small}>Consumed: {consumed.toFixed(0)} kcal</Text></Card>;
+  const left = remaining(target.calories, consumed);
+  return <Card><View style={styles.row}><Heading title="Daily calories" detail="Target you set"/><Text style={styles.accent}>{progressPercent(consumed, target.calories)}%</Text></View><View style={styles.row}><Text style={styles.value}>{consumed.toFixed(0)} <Text style={styles.small}>kcal</Text></Text><Text style={styles.muted}>Target {target.calories.toFixed(0)} kcal</Text></View><ProgressBar value={consumed} total={target.calories}/><Text style={styles.muted}>{left >= 0 ? `${left.toFixed(0)} kcal remaining` : `${Math.abs(left).toFixed(0)} kcal over target`}</Text><Pressable accessibilityRole="button" onPress={onSetTarget}><Text style={styles.buttonText}>Edit targets</Text></Pressable></Card>;
+}
+
+export function MacroProgressCard({ label, consumed, target, unit = 'g', onSetTarget }: { label: string; consumed: number; target: number | null; unit?: string; onSetTarget: () => void }) {
+  if (target === null) return <Pressable accessibilityRole="button" onPress={onSetTarget} style={styles.macro}><Text style={styles.muted}>{label}</Text><Text style={styles.title}>{consumed.toFixed(1)} / — {unit}</Text><ProgressBar value={0} total={1}/></Pressable>;
+  return <View style={styles.macro}><View style={styles.row}><Text style={styles.muted}>{label}</Text><Text style={styles.accent}>{progressPercent(consumed, target)}%</Text></View><Text style={styles.title}>{consumed.toFixed(1)} / {target.toFixed(0)} {unit}</Text><ProgressBar value={consumed} total={target}/></View>;
+}
+
+export function MealSection({ meal, onAdd, onSelect, onDelete }: { meal: MealSummary; onAdd: () => void; onSelect: (log: FoodLog) => void; onDelete: (log: FoodLog) => void }) {
+  return <Card><View style={styles.row}><View><Text style={styles.title}>{meal.category}</Text><Text style={styles.small}>{meal.calories.toFixed(0)} kcal · P {meal.protein_g.toFixed(1)}g · C {meal.carbs_g.toFixed(1)}g · F {meal.fat_g.toFixed(1)}g</Text></View><Pressable accessibilityRole="button" onPress={onAdd} style={styles.chip}><Text style={styles.buttonText}>＋ Add</Text></Pressable></View>{meal.foods.length === 0 ? <Text style={styles.muted}>Nothing logged for this meal.</Text> : meal.foods.map((log) => <FoodLogItem key={log.id} log={log} onSelect={() => onSelect(log)} onDelete={() => onDelete(log)}/>)}</Card>;
+}
+
+export function FoodLogItem({ log, onSelect, onDelete }: { log: FoodLog; onSelect: () => void; onDelete: () => void }) {
+  const legacy = !log.snapshot_complete;
+  return <View style={styles.log}><View style={styles.row}><Pressable accessibilityRole="button" onPress={onSelect} style={{ flex: 1, gap: 4 }}><Text style={styles.title}>{log.food_name}</Text><Text style={styles.small}>{legacy ? `Legacy record · ${log.quantity_grams === null ? 'quantity and nutrition snapshot unavailable' : 'nutrition snapshot unavailable'}` : `${log.quantity_grams?.toFixed(1)} g · ${log.calories.toFixed(0)} kcal · P ${log.protein_g.toFixed(1)}g`}</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={`Delete ${log.food_name}`} onPress={onDelete} style={styles.chip}><Text style={styles.buttonText}>Remove</Text></Pressable></View></View>;
+}
+
+export function FoodResultCard({ food, onPress, onEdit, onDelete }: { food: Food; onPress: () => void; onEdit?: () => void; onDelete?: () => void }) {
+  return <Card><Pressable accessibilityRole="button" onPress={onPress} style={{ gap: 6 }}><View style={styles.row}><Text style={[styles.title, { flex: 1 }]}>{food.name}</Text><Text style={styles.accent}>{food.calories} kcal</Text></View><Text style={styles.muted}>per 100 g · P {food.protein_g}g · C {food.carbs_g}g · F {food.fat_g}g</Text><Text style={styles.small}>{food.preparation_state} · {food.approximate ? 'Approximate values' : 'User entered'}</Text></Pressable>{food.is_custom && (onEdit || onDelete) ? <View style={styles.row}>{onEdit ? <Pressable accessibilityRole="button" onPress={onEdit}><Text style={styles.buttonText}>Edit</Text></Pressable> : null}{onDelete ? <Pressable accessibilityRole="button" onPress={onDelete}><Text style={styles.buttonText}>Delete custom food</Text></Pressable> : null}</View> : null}</Card>;
+}
+
+export function FoodDetailsCard({ food, quantityGrams, calories, protein, carbs, fat }: { food: Food; quantityGrams: string; calories: number; protein: number; carbs: number; fat: number }) {
+  return <Card><Text style={styles.title}>{food.name}</Text><Text style={styles.small}>{quantityGrams} g · {food.preparation_state} · values per 100 g</Text><Text style={food.approximate ? { color: colors.warning, fontSize: 12 } : styles.muted}>{food.approximate ? 'Approximate' : 'User-entered'} · {food.source}</Text><Text style={styles.title}>{calories.toFixed(1)} kcal</Text><Text style={styles.muted}>Protein {protein.toFixed(2)} g · Carbs {carbs.toFixed(2)} g · Fat {fat.toFixed(2)} g</Text></Card>;
+}
+
+export function QuantitySelector({ value, onChange, servingLabel, servingGrams }: { value: string; onChange: (value: string) => void; servingLabel: string; servingGrams: number }) {
+  return <View style={styles.row}><TextInput accessibilityLabel="Quantity in grams" keyboardType="decimal-pad" value={value} onChangeText={onChange} placeholder="Grams" placeholderTextColor={colors.muted} style={styles.input}/><Pressable accessibilityRole="button" onPress={() => onChange(String(servingGrams))} style={styles.chip}><Text style={styles.buttonText}>{servingLabel} · {servingGrams}g</Text></Pressable></View>;
+}
+
+export function WaterTracker({ amount, target, logs, onAdd, onEdit, onDelete, onSetTarget }: { amount: number; target: number | null; logs: WaterLog[]; onAdd: (ml: number) => void; onEdit: (log: WaterLog) => void; onDelete: (log: WaterLog) => void; onSetTarget: () => void }) {
+  return <Card><View style={styles.row}><View><Text style={styles.title}>Water</Text><Text style={styles.muted}>{amount.toFixed(0)} ml{target ? ` / ${target.toFixed(0)} ml` : ' · set a personal target'}</Text></View><Pressable accessibilityRole="button" onPress={onSetTarget}><Text style={styles.buttonText}>{target ? 'Edit target' : 'Set target'}</Text></Pressable></View>{target ? <ProgressBar value={amount} total={target}/> : null}{target ? <Text style={styles.small}>{amount > target ? `${(amount - target).toFixed(0)} ml over target` : `${(target - amount).toFixed(0)} ml remaining`}</Text> : null}<View style={styles.row}><Pressable accessibilityRole="button" onPress={() => onAdd(250)} style={styles.chip}><Text style={styles.buttonText}>＋ 250 ml</Text></Pressable><Pressable accessibilityRole="button" onPress={() => onAdd(500)} style={styles.chip}><Text style={styles.buttonText}>＋ 500 ml</Text></Pressable><Pressable accessibilityRole="button" onPress={() => onAdd(1000)} style={styles.chip}><Text style={styles.buttonText}>＋ 1 L</Text></Pressable></View>{logs.map((log) => <View key={log.id} style={styles.row}><Text style={styles.muted}>{log.quantity_ml} ml</Text><View style={styles.row}><Pressable accessibilityRole="button" onPress={() => onEdit(log)}><Text style={styles.buttonText}>Edit</Text></Pressable><Pressable accessibilityRole="button" onPress={() => onDelete(log)}><Text style={styles.buttonText}>Remove</Text></Pressable></View></View>)}</Card>;
+}
+
+export function WeeklyNutritionChart({ weekly }: { weekly: WeeklyNutrition }) {
+  const average = (value: number | null, unit: string) => value === null ? `— ${unit}` : `${value.toFixed(0)} ${unit}`;
+  const maxCalories = Math.max(1, ...weekly.days.map((day) => day.calories ?? 0));
+  const maxProtein = Math.max(1, ...weekly.days.map((day) => day.protein_g ?? 0));
+  return <Card><Heading title="Last 7 days" detail={`${weekly.logged_days} logged days`}/><View style={styles.inline}><Text style={styles.muted}>Avg kcal {average(weekly.average.calories, 'kcal')}</Text><Text style={styles.muted}>Protein {average(weekly.average.protein_g, 'g')}</Text></View><View style={styles.inline}><Text style={styles.muted}>Carbs {average(weekly.average.carbs_g, 'g')}</Text><Text style={styles.muted}>Fat {average(weekly.average.fat_g, 'g')}</Text></View><Text style={styles.small}>{weekly.consistency_percent === null ? 'Set targets to see target consistency.' : `Target consistency: ${weekly.target_days}/${weekly.target_logged_days} target days within 10% (${weekly.consistency_percent}%).`}</Text><View style={styles.inline}><Text style={styles.accent}>■ Calories</Text><Text style={[styles.accent, { color: colors.accentSecondary }]}>■ Protein</Text></View><ScrollView horizontal showsHorizontalScrollIndicator={false}><View style={[styles.inline, { alignItems: 'flex-end', paddingTop: 12 }]}>{weekly.days.map((day) => <View key={day.date} style={{ width: 40, alignItems: 'center' }}><View style={[styles.barTrack, { flexDirection: 'row', alignItems: 'flex-end', gap: 2 }]}>{day.calories === null ? null : <View style={[styles.bar, { flex: 1, height: `${Math.max(4, (day.calories / maxCalories) * 100)}%` }]}/>}{day.protein_g === null ? null : <View style={[styles.bar, { flex: 1, backgroundColor: colors.accentSecondary, height: `${Math.max(4, (day.protein_g / maxProtein) * 100)}%` }]}/>}</View><Text style={styles.chartLabel}>{day.date.slice(5)}</Text><Text style={styles.chartLabel}>{day.calories === null ? '—' : Math.round(day.calories)}</Text><Text style={styles.chartLabel}>{day.protein_g === null ? '—' : `${Math.round(day.protein_g)}g`}</Text></View>)}</View></ScrollView><Text style={styles.small}>Days without food logs are omitted from averages and shown as —.</Text></Card>;
+}
+
+export function EmptyFoodState({ onAddFood }: { onAddFood: () => void }) {
+  return <Card><EmptyState title="No food logged yet" detail="Search the offline food catalog and add what you ate. Your nutrition stays on this device."/><ActionButton label="Add food" onPress={onAddFood}/></Card>;
+}
+
+export function FoodSearchBar({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return <TextInput accessibilityLabel="Search foods" value={value} onChangeText={onChange} placeholder="Search foods" placeholderTextColor={colors.muted} style={styles.input}/>;
+}
+
+export function SectionLabel({ children }: { children: string }) { return <Text style={styles.accent}>{children}</Text>; }

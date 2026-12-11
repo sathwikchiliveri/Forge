@@ -28,6 +28,44 @@ CREATE INDEX idx_recovery_logs_profile_logged ON recovery_logs(profile_id, logge
 CREATE TABLE achievements (id TEXT PRIMARY KEY NOT NULL, profile_id TEXT NOT NULL REFERENCES user_profiles(id) ON DELETE CASCADE, achievement_key TEXT NOT NULL, awarded_at TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE INDEX idx_achievements_profile ON achievements(profile_id, awarded_at);
 ` ,
+  2: `
+ALTER TABLE foods ADD COLUMN category TEXT NOT NULL DEFAULT 'Other';
+ALTER TABLE foods ADD COLUMN serving_label TEXT NOT NULL DEFAULT '100 g';
+ALTER TABLE foods ADD COLUMN serving_grams REAL NOT NULL DEFAULT 100 CHECK (serving_grams > 0);
+ALTER TABLE foods ADD COLUMN fiber_g REAL CHECK (fiber_g IS NULL OR fiber_g >= 0);
+ALTER TABLE foods ADD COLUMN source TEXT NOT NULL DEFAULT 'User entered';
+ALTER TABLE foods ADD COLUMN is_custom INTEGER NOT NULL DEFAULT 0 CHECK (is_custom IN (0, 1));
+ALTER TABLE foods ADD COLUMN preparation_state TEXT NOT NULL DEFAULT 'as prepared';
+ALTER TABLE foods ADD COLUMN approximate INTEGER NOT NULL DEFAULT 1 CHECK (approximate IN (0, 1));
+ALTER TABLE meals ADD COLUMN local_date TEXT NOT NULL DEFAULT '';
+UPDATE meals SET local_date = substr(logged_at, 1, 10) WHERE local_date = '';
+ALTER TABLE food_logs ADD COLUMN quantity_grams REAL CHECK (quantity_grams IS NULL OR quantity_grams > 0);
+ALTER TABLE food_logs ADD COLUMN food_name_snapshot TEXT NOT NULL DEFAULT '';
+ALTER TABLE food_logs ADD COLUMN calories_snapshot REAL NOT NULL DEFAULT 0 CHECK (calories_snapshot >= 0);
+ALTER TABLE food_logs ADD COLUMN protein_g_snapshot REAL NOT NULL DEFAULT 0 CHECK (protein_g_snapshot >= 0);
+ALTER TABLE food_logs ADD COLUMN carbs_g_snapshot REAL NOT NULL DEFAULT 0 CHECK (carbs_g_snapshot >= 0);
+ALTER TABLE food_logs ADD COLUMN fat_g_snapshot REAL NOT NULL DEFAULT 0 CHECK (fat_g_snapshot >= 0);
+ALTER TABLE food_logs ADD COLUMN fiber_g_snapshot REAL CHECK (fiber_g_snapshot IS NULL OR fiber_g_snapshot >= 0);
+ALTER TABLE food_logs ADD COLUMN logged_at TEXT NOT NULL DEFAULT '';
+ALTER TABLE food_logs ADD COLUMN local_date TEXT NOT NULL DEFAULT '';
+ALTER TABLE food_logs ADD COLUMN snapshot_complete INTEGER NOT NULL DEFAULT 0 CHECK (snapshot_complete IN (0, 1));
+UPDATE food_logs SET local_date = (SELECT local_date FROM meals WHERE meals.id = food_logs.meal_id) WHERE local_date = '';
+UPDATE food_logs SET logged_at = (SELECT logged_at FROM meals WHERE meals.id = food_logs.meal_id) WHERE logged_at = '';
+ALTER TABLE nutrition_targets ADD COLUMN water_target_ml REAL NOT NULL DEFAULT 2000 CHECK (water_target_ml > 0);
+CREATE INDEX idx_foods_category_name ON foods(category, name);
+CREATE INDEX idx_meals_profile_date ON meals(profile_id, local_date);
+CREATE INDEX idx_food_logs_profile_date ON food_logs(local_date, meal_id);
+CREATE TABLE water_logs (
+  id TEXT PRIMARY KEY NOT NULL,
+  profile_id TEXT NOT NULL REFERENCES user_profiles(id) ON DELETE CASCADE,
+  quantity_ml REAL NOT NULL CHECK (quantity_ml > 0),
+  logged_at TEXT NOT NULL,
+  local_date TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_water_logs_profile_date ON water_logs(profile_id, local_date);
+`,
 };
 
 export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {

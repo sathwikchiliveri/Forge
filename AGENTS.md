@@ -1,7 +1,7 @@
 # FORGE project instructions
 
 ## Product vision
-FORGE is an Android-first personal fitness, nutrition, and calisthenics app focused on muscle gain and strength. Stage 1 establishes the app foundation and design system. Sample dashboard values are illustrative and must never be presented as user records.
+FORGE is an Android-first personal fitness, nutrition, and calisthenics app focused on muscle gain and strength. Stage 1 established the app foundation. The home dashboard's sample overview remains illustrative; nutrition screens use persisted SQLite records only.
 
 ## Stack and folders
 - Expo SDK 58, React Native 0.88, React 19, strict TypeScript, Expo Router, npm, and Expo SQLite.
@@ -26,15 +26,15 @@ FORGE is an Android-first personal fitness, nutrition, and calisthenics app focu
 - Add tests for migrations and repository behavior as those are implemented. Do not disable checks to get a green result.
 
 ## Ten-stage roadmap
-1. Project foundation, design system, navigation, dashboard sample, and SQLite foundation (current).
-2. Onboarding and profile setup (pending).
-3. Training plans and exercise catalog (pending).
-4. Workout tracking (pending).
-5. Nutrition logging and targets (pending).
+1. Project foundation, design system, navigation, dashboard sample, and SQLite foundation (complete).
+2. Nutrition logging, targets, hydration, history, and analytics (complete).
+3. Onboarding and profile setup (pending).
+4. Training plans and exercise catalog (pending).
+5. Workout tracking (pending).
 6. Progress metrics and charts (pending).
 7. Recovery and sleep tracking (pending).
 8. Achievements and consistency (pending).
 9. Coaching experiences and integrations (pending).
 10. Hardening, accessibility, release preparation, and store delivery (pending).
 
-Do not implement a future stage until the user gives explicit approval. A roadmap entry is not authorization.
+Do not implement Stage 3 or later until the user gives explicit approval. A roadmap entry is not authorization.
