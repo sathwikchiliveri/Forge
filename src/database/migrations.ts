@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const migrations: Record<number, string> = {
+export const migrations: Record<number, string> = {
   1: `
 CREATE TABLE user_profiles (id TEXT PRIMARY KEY NOT NULL, display_name TEXT, birth_date TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE fitness_goals (id TEXT PRIMARY KEY NOT NULL, profile_id TEXT NOT NULL REFERENCES user_profiles(id) ON DELETE CASCADE, goal_type TEXT NOT NULL, target_value REAL NOT NULL, unit TEXT NOT NULL, target_date TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
@@ -67,6 +67,9 @@ CREATE TABLE water_logs (
 CREATE INDEX idx_water_logs_profile_date ON water_logs(profile_id, local_date);
 `,
   3: `
+ALTER TABLE workout_sets RENAME TO legacy_workout_sets;
+ALTER TABLE workout_sessions RENAME TO legacy_workout_sessions;
+DROP INDEX idx_workout_sessions_profile_started;
 ALTER TABLE exercises ADD COLUMN instructions TEXT NOT NULL DEFAULT '';
 ALTER TABLE exercises ADD COLUMN target_muscles TEXT NOT NULL DEFAULT '';
 ALTER TABLE exercises ADD COLUMN equipment_group TEXT NOT NULL DEFAULT 'bodyweight';
@@ -154,6 +157,11 @@ CREATE TABLE personal_records (
   UNIQUE(profile_id, exercise_id, record_type)
 );
 CREATE INDEX idx_personal_records_exercise ON personal_records(profile_id, exercise_id, achieved_at DESC);
+CREATE TABLE app_preferences (
+  profile_id TEXT PRIMARY KEY NOT NULL REFERENCES user_profiles(id) ON DELETE CASCADE,
+  color_scheme TEXT NOT NULL DEFAULT 'system' CHECK (color_scheme IN ('system', 'light', 'dark')),
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 `,
 };
 
