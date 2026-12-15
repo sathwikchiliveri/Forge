@@ -66,6 +66,95 @@ CREATE TABLE water_logs (
 );
 CREATE INDEX idx_water_logs_profile_date ON water_logs(profile_id, local_date);
 `,
+  3: `
+ALTER TABLE exercises ADD COLUMN instructions TEXT NOT NULL DEFAULT '';
+ALTER TABLE exercises ADD COLUMN target_muscles TEXT NOT NULL DEFAULT '';
+ALTER TABLE exercises ADD COLUMN equipment_group TEXT NOT NULL DEFAULT 'bodyweight';
+ALTER TABLE exercises ADD COLUMN is_builtin INTEGER NOT NULL DEFAULT 0 CHECK (is_builtin IN (0, 1));
+CREATE INDEX idx_exercises_name ON exercises(name COLLATE NOCASE);
+CREATE TABLE workout_templates (
+  id TEXT PRIMARY KEY NOT NULL,
+  profile_id TEXT NOT NULL REFERENCES user_profiles(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_workout_templates_profile ON workout_templates(profile_id, updated_at DESC);
+CREATE TABLE template_exercises (
+  id TEXT PRIMARY KEY NOT NULL,
+  template_id TEXT NOT NULL REFERENCES workout_templates(id) ON DELETE CASCADE,
+  exercise_id TEXT NOT NULL REFERENCES exercises(id) ON DELETE RESTRICT,
+  sort_order INTEGER NOT NULL CHECK (sort_order >= 0),
+  target_sets INTEGER NOT NULL DEFAULT 3 CHECK (target_sets BETWEEN 1 AND 20),
+  target_reps INTEGER NOT NULL DEFAULT 8 CHECK (target_reps BETWEEN 1 AND 1000),
+  target_weight_kg REAL CHECK (target_weight_kg IS NULL OR target_weight_kg >= 0),
+  rest_seconds INTEGER NOT NULL DEFAULT 90 CHECK (rest_seconds BETWEEN 0 AND 3600),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(template_id, sort_order)
+);
+CREATE INDEX idx_template_exercises_template ON template_exercises(template_id, sort_order);
+CREATE TABLE workout_sessions (
+  id TEXT PRIMARY KEY NOT NULL,
+  profile_id TEXT NOT NULL REFERENCES user_profiles(id) ON DELETE CASCADE,
+  template_id TEXT REFERENCES workout_templates(id) ON DELETE SET NULL,
+  name TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'paused', 'completed')),
+  started_at TEXT NOT NULL,
+  resumed_at TEXT NOT NULL,
+  paused_at TEXT,
+  ended_at TEXT,
+  elapsed_seconds INTEGER NOT NULL DEFAULT 0 CHECK (elapsed_seconds >= 0),
+  rest_duration_seconds INTEGER NOT NULL DEFAULT 90 CHECK (rest_duration_seconds BETWEEN 0 AND 3600),
+  rest_started_at TEXT,
+  rest_remaining_seconds INTEGER NOT NULL DEFAULT 0 CHECK (rest_remaining_seconds >= 0),
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_workout_sessions_profile_started ON workout_sessions(profile_id, started_at DESC);
+CREATE INDEX idx_workout_sessions_active ON workout_sessions(profile_id, status);
+CREATE TABLE session_exercises (
+  id TEXT PRIMARY KEY NOT NULL,
+  session_id TEXT NOT NULL REFERENCES workout_sessions(id) ON DELETE CASCADE,
+  exercise_id TEXT NOT NULL REFERENCES exercises(id) ON DELETE RESTRICT,
+  sort_order INTEGER NOT NULL CHECK (sort_order >= 0),
+  target_sets INTEGER NOT NULL DEFAULT 3 CHECK (target_sets BETWEEN 1 AND 20),
+  target_reps INTEGER NOT NULL DEFAULT 8 CHECK (target_reps BETWEEN 1 AND 1000),
+  target_weight_kg REAL CHECK (target_weight_kg IS NULL OR target_weight_kg >= 0),
+  rest_seconds INTEGER NOT NULL DEFAULT 90 CHECK (rest_seconds BETWEEN 0 AND 3600),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(session_id, sort_order)
+);
+CREATE INDEX idx_session_exercises_session ON session_exercises(session_id, sort_order);
+CREATE TABLE exercise_sets (
+  id TEXT PRIMARY KEY NOT NULL,
+  session_exercise_id TEXT NOT NULL REFERENCES session_exercises(id) ON DELETE CASCADE,
+  set_number INTEGER NOT NULL CHECK (set_number > 0),
+  reps INTEGER CHECK (reps IS NULL OR reps BETWEEN 0 AND 1000),
+  weight_kg REAL CHECK (weight_kg IS NULL OR weight_kg >= 0),
+  completed_at TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(session_exercise_id, set_number)
+);
+CREATE INDEX idx_exercise_sets_session_exercise ON exercise_sets(session_exercise_id, set_number);
+CREATE TABLE personal_records (
+  id TEXT PRIMARY KEY NOT NULL,
+  profile_id TEXT NOT NULL REFERENCES user_profiles(id) ON DELETE CASCADE,
+  exercise_id TEXT NOT NULL REFERENCES exercises(id) ON DELETE RESTRICT,
+  record_type TEXT NOT NULL CHECK (record_type IN ('max_weight', 'max_reps')),
+  value REAL NOT NULL CHECK (value >= 0),
+  session_id TEXT NOT NULL REFERENCES workout_sessions(id) ON DELETE CASCADE,
+  achieved_at TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(profile_id, exercise_id, record_type)
+);
+CREATE INDEX idx_personal_records_exercise ON personal_records(profile_id, exercise_id, achieved_at DESC);
+`,
 };
 
 export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
