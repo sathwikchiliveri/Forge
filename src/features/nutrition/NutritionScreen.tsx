@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
+import { useRouter, type Href } from 'expo-router';
 import { ActionButton, Card, Heading, LoadingState, Page } from '@/src/components/ui';
 import { colors, radii } from '@/src/theme';
 import { localDateKey, shiftDateKey } from '@/src/utils/dates';
@@ -32,6 +33,7 @@ function initialFoodForm(food?: Food): FoodInput {
 }
 
 export default function NutritionScreen() {
+  const router = useRouter();
   const db = useSQLiteContext();
   const foodRepo = useMemo(() => new FoodRepository(db), [db]);
   const nutritionRepo = useMemo(() => new NutritionRepository(db), [db]);
@@ -181,7 +183,7 @@ export default function NutritionScreen() {
 
   if (!daily || daily.date !== date) return <Page>{error ? <View style={{ padding: 20, gap: 16 }}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><ActionButton label="Retry" onPress={() => { void refresh(); }}/></View> : <LoadingState label="Loading nutrition"/>}</Page>;
   return <Page><View style={styles.page}><ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-    <View style={styles.row}><View><Text style={styles.accent}>NUTRITION</Text><Text style={styles.muted}>Offline food and hydration log</Text></View><Pressable accessibilityRole="button" onPress={openTargets}><Text style={styles.accent}>Targets</Text></Pressable></View>
+    <View style={styles.row}><View><Text style={styles.accent}>NUTRITION</Text><Text style={styles.muted}>Offline food and hydration log</Text></View><View style={styles.row}><Pressable accessibilityRole="button" onPress={() => router.push('/nutrition/scan' as Href)}><Text style={styles.accent}>Scan food</Text></Pressable><Pressable accessibilityRole="button" onPress={openTargets}><Text style={styles.accent}>Targets</Text></Pressable></View></View>
     <DateSelector label={dateLabel} onPrevious={() => setDate((value) => shiftDateKey(value, -1))} onNext={() => setDate((value) => shiftDateKey(value, 1))} canGoNext={date < today}/>
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     {loading ? <Text style={styles.muted}>Refreshing…</Text> : null}
