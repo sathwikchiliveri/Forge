@@ -163,6 +163,134 @@ CREATE TABLE app_preferences (
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 `,
+  4: `
+CREATE TABLE calisthenics_exercise_details (
+  exercise_id TEXT PRIMARY KEY NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,
+  description TEXT NOT NULL,
+  difficulty TEXT NOT NULL CHECK (difficulty IN ('beginner', 'intermediate', 'advanced')),
+  movement_type TEXT NOT NULL CHECK (movement_type IN ('push', 'pull', 'core', 'legs', 'static_skill', 'dynamic_skill')),
+  training_type TEXT NOT NULL CHECK (training_type IN ('repetitions', 'timed_hold', 'assisted_movement')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_cal_exercise_type ON calisthenics_exercise_details(movement_type, difficulty);
+CREATE TABLE calisthenics_exercise_prerequisites (
+  exercise_id TEXT NOT NULL REFERENCES calisthenics_exercise_details(exercise_id) ON DELETE CASCADE,
+  prerequisite_exercise_id TEXT NOT NULL REFERENCES calisthenics_exercise_details(exercise_id) ON DELETE RESTRICT,
+  PRIMARY KEY(exercise_id, prerequisite_exercise_id),
+  CHECK (exercise_id <> prerequisite_exercise_id)
+);
+CREATE TABLE skills (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL UNIQUE,
+  description TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE skill_progressions (
+  id TEXT PRIMARY KEY NOT NULL,
+  skill_id TEXT NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
+  exercise_id TEXT REFERENCES exercises(id) ON DELETE SET NULL,
+  name TEXT NOT NULL,
+  difficulty_order INTEGER NOT NULL CHECK (difficulty_order > 0),
+  target_type TEXT NOT NULL CHECK (target_type IN ('hold_seconds', 'repetitions')),
+  target_value REAL NOT NULL CHECK (target_value > 0),
+  max_assistance_level INTEGER NOT NULL DEFAULT 0 CHECK (max_assistance_level BETWEEN 0 AND 3),
+  qualifying_sessions INTEGER NOT NULL DEFAULT 3 CHECK (qualifying_sessions BETWEEN 1 AND 12),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(skill_id, difficulty_order),
+  UNIQUE(skill_id, name)
+);
+CREATE INDEX idx_skill_progressions_skill ON skill_progressions(skill_id, difficulty_order);
+CREATE TABLE skill_prerequisites (
+  progression_id TEXT NOT NULL REFERENCES skill_progressions(id) ON DELETE CASCADE,
+  prerequisite_progression_id TEXT NOT NULL REFERENCES skill_progressions(id) ON DELETE RESTRICT,
+  PRIMARY KEY(progression_id, prerequisite_progression_id),
+  CHECK (progression_id <> prerequisite_progression_id)
+);
+CREATE TABLE user_skill_progress (
+  id TEXT PRIMARY KEY NOT NULL,
+  profile_id TEXT NOT NULL REFERENCES user_profiles(id) ON DELETE CASCADE,
+  skill_id TEXT NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
+  progression_id TEXT NOT NULL REFERENCES skill_progressions(id) ON DELETE CASCADE,
+  status TEXT NOT NULL CHECK (status IN ('current', 'completed')),
+  started_at TEXT NOT NULL,
+  completed_at TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(profile_id, progression_id)
+);
+CREATE UNIQUE INDEX idx_user_skill_current ON user_skill_progress(profile_id, skill_id) WHERE status = 'current';
+CREATE INDEX idx_user_skill_progress_profile ON user_skill_progress(profile_id, skill_id, status);
+CREATE TABLE skill_sessions (
+  id TEXT PRIMARY KEY NOT NULL,
+  profile_id TEXT NOT NULL REFERENCES user_profiles(id) ON DELETE CASCADE,
+  skill_id TEXT NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
+  progression_id TEXT NOT NULL REFERENCES skill_progressions(id) ON DELETE CASCADE,
+  workout_session_id TEXT REFERENCES workout_sessions(id) ON DELETE SET NULL,
+  owns_workout_session INTEGER NOT NULL DEFAULT 0 CHECK (owns_workout_session IN (0, 1)),
+  started_at TEXT NOT NULL,
+  ended_at TEXT,
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_skill_sessions_profile_date ON skill_sessions(profile_id, started_at DESC);
+CREATE INDEX idx_skill_sessions_progression ON skill_sessions(profile_id, progression_id, started_at DESC);
+CREATE TABLE skill_records (
+  id TEXT PRIMARY KEY NOT NULL,
+  profile_id TEXT NOT NULL REFERENCES user_profiles(id) ON DELETE CASCADE,
+  skill_session_id TEXT NOT NULL REFERENCES skill_sessions(id) ON DELETE CASCADE,
+  progression_id TEXT NOT NULL REFERENCES skill_progressions(id) ON DELETE CASCADE,
+  hold_seconds REAL CHECK (hold_seconds IS NULL OR hold_seconds >= 0),
+  repetitions INTEGER CHECK (repetitions IS NULL OR repetitions >= 0),
+  assistance_level INTEGER NOT NULL DEFAULT 0 CHECK (assistance_level BETWEEN 0 AND 3),
+  notes TEXT NOT NULL DEFAULT '',
+  recorded_at TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CHECK (hold_seconds IS NOT NULL OR repetitions IS NOT NULL)
+);
+CREATE INDEX idx_skill_records_session ON skill_records(skill_session_id, recorded_at);
+CREATE INDEX idx_skill_records_profile_progression ON skill_records(profile_id, progression_id, recorded_at DESC);
+CREATE TABLE skill_personal_records (
+  id TEXT PRIMARY KEY NOT NULL,
+  profile_id TEXT NOT NULL REFERENCES user_profiles(id) ON DELETE CASCADE,
+  progression_id TEXT NOT NULL REFERENCES skill_progressions(id) ON DELETE CASCADE,
+  record_type TEXT NOT NULL CHECK (record_type IN ('hold_seconds', 'repetitions', 'assistance_level')),
+  value REAL NOT NULL CHECK (value >= 0),
+  skill_record_id TEXT NOT NULL REFERENCES skill_records(id) ON DELETE CASCADE,
+  achieved_at TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(profile_id, progression_id, record_type)
+);
+CREATE INDEX idx_skill_personal_records_profile ON skill_personal_records(profile_id, achieved_at DESC);
+`,
+  5: `
+ALTER TABLE skill_sessions ADD COLUMN training_day TEXT NOT NULL DEFAULT '';
+UPDATE skill_sessions SET training_day = COALESCE(date(started_at, 'localtime'), substr(started_at, 1, 10)) WHERE training_day = '';
+CREATE INDEX idx_skill_sessions_training_day ON skill_sessions(profile_id, progression_id, training_day);
+ALTER TABLE template_exercises ADD COLUMN target_hold_seconds REAL CHECK (target_hold_seconds IS NULL OR target_hold_seconds BETWEEN 1 AND 3600);
+ALTER TABLE template_exercises ADD COLUMN target_assistance_level INTEGER NOT NULL DEFAULT 0 CHECK (target_assistance_level BETWEEN 0 AND 3);
+ALTER TABLE session_exercises ADD COLUMN target_hold_seconds REAL CHECK (target_hold_seconds IS NULL OR target_hold_seconds BETWEEN 1 AND 3600);
+ALTER TABLE session_exercises ADD COLUMN target_assistance_level INTEGER NOT NULL DEFAULT 0 CHECK (target_assistance_level BETWEEN 0 AND 3);
+ALTER TABLE exercise_sets ADD COLUMN hold_seconds REAL CHECK (hold_seconds IS NULL OR hold_seconds BETWEEN 0 AND 3600);
+ALTER TABLE exercise_sets ADD COLUMN assistance_level INTEGER NOT NULL DEFAULT 0 CHECK (assistance_level BETWEEN 0 AND 3);
+UPDATE skill_progressions SET qualifying_sessions = 2, updated_at = CURRENT_TIMESTAMP WHERE qualifying_sessions < 2;
+CREATE TRIGGER trg_skill_progressions_min_sessions_insert
+BEFORE INSERT ON skill_progressions
+WHEN NEW.qualifying_sessions < 2
+BEGIN
+  SELECT RAISE(ABORT, 'Skill progression requires at least two qualifying sessions.');
+END;
+CREATE TRIGGER trg_skill_progressions_min_sessions_update
+BEFORE UPDATE OF qualifying_sessions ON skill_progressions
+WHEN NEW.qualifying_sessions < 2
+BEGIN
+  SELECT RAISE(ABORT, 'Skill progression requires at least two qualifying sessions.');
+END;
+`,
 };
 
 export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
