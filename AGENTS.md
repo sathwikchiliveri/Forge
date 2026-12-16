@@ -28,13 +28,13 @@ FORGE is an Android-first personal fitness, nutrition, and calisthenics app focu
 ## Ten-stage roadmap
 1. Project foundation, design system, navigation, dashboard sample, and SQLite foundation (complete).
 2. Nutrition logging, targets, hydration, history, and analytics (complete).
-3. Onboarding and profile setup (pending).
-4. Training plans and exercise catalog (pending).
-5. Workout tracking (pending).
-6. Progress metrics and charts (pending).
-7. Recovery and sleep tracking (pending).
-8. Achievements and consistency (pending).
-9. Coaching experiences and integrations (pending).
-10. Hardening, accessibility, release preparation, and store delivery (pending).
+3. Workout engine, exercise catalog, routines, sessions, rest timer, history, and strength records (complete).
+4. Calisthenics exercise library, skill progressions, tracker, and workout integration (complete).
+5. Progress dashboards and body metrics (pending).
+6. Recovery and sleep tracking (pending).
+7. Achievements and consistency (pending).
+8. Coaching experiences and integrations (pending).
+9. Accessibility, offline hardening, and data export (pending).
+10. Release preparation and store delivery (pending).
 
-Do not implement Stage 3 or later until the user gives explicit approval. A roadmap entry is not authorization.
+Do not implement Stage 5 or later until the user gives explicit approval. A roadmap entry is not authorization.
