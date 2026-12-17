@@ -3,6 +3,8 @@ export type MealCategory = (typeof MEAL_CATEGORIES)[number];
 export type FoodCategory = 'Breakfast' | 'Lunch' | 'Dinner' | 'Snacks' | 'Protein' | 'Fruit' | 'Dairy' | 'Other';
 
 export type Nutrients = { calories: number; protein: number; carbs: number; fat: number; fiber: number | null };
+export type ServingUnit = 'g' | 'ml' | 'piece' | 'cup' | 'slice' | 'serving';
+export type ServingUnitOption = { unit: ServingUnit; gramsPerUnit: number; label: string };
 export type Food = {
   id: string; name: string; brand: string | null; category: FoodCategory; calories: number;
   protein_g: number; carbs_g: number; fat_g: number; fiber_g: number | null;
