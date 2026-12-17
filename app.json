@@ -47,6 +47,14 @@
           "photosPermission": "Allow FORGE to select a photo of your meal.",
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow FORGE to scan packaged food barcodes.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
       ]
     ],
     "experiments": {
