@@ -1,0 +1,36 @@
+[33md9b9f3d[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m HEAD@{2026-12-16 23:06:15 +0530}: commit: docs: document workout, calisthenics, and image capture stages
+[33m2893adb[m HEAD@{2026-12-16 23:06:01 +0530}: commit: feat(nutrition): add food image capture foundation
+[33m69fa1a2[m HEAD@{2026-12-16 23:06:00 +0530}: commit: feat(workouts): support timed holds and assisted sets
+[33me7529b2[m HEAD@{2026-12-16 23:05:46 +0530}: commit: fix(calisthenics): verify local dates and progression safeguards
+[33mfc97baa[m HEAD@{2026-12-16 23:05:46 +0530}: commit: feat(calisthenics): add exercise and skill tracking screens
+[33m2ac8dc9[m HEAD@{2026-12-16 23:05:46 +0530}: commit: feat(calisthenics): add skill catalog and progression engine
+[33mdce6e57[m HEAD@{2026-12-16 23:05:29 +0530}: commit: feat(workouts): add session history and progression views
+[33ma868641[m HEAD@{2026-12-16 23:05:29 +0530}: commit: feat(workouts): add active sessions and training navigation
+[33mb12f5d5[m HEAD@{2026-12-16 23:05:28 +0530}: commit: feat(workouts): add routine template management
+[33m6a88801[m HEAD@{2026-12-16 23:04:47 +0530}: commit: feat(workouts): add exercise library and detail routes
+[33m1ac46b4[m HEAD@{2026-12-15 19:03:37 +0530}: commit: feat(workouts): add SQLite repository and versioned schema
+[33mcd4ec65[m HEAD@{2026-12-15 19:03:20 +0530}: commit: feat(ui): apply adaptive theme to shared components and tabs
+[33m2e9ebe9[m HEAD@{2026-12-15 19:03:03 +0530}: commit: feat(theme): add persisted system light and dark modes
+[33m5a3ea99[m HEAD@{2026-12-15 19:02:46 +0530}: commit: chore(deps): align Expo SDK 58 runtime and add Manrope
+[33m9d666b9[m HEAD@{2026-12-15 14:18:57 +0530}: commit: feat: add seed data for exercises including details on muscle groups, equipment, and instructions
+[33mf363af5[m HEAD@{2026-12-15 14:18:16 +0530}: commit: feat: add types for workout management including exercises, sessions, and progress tracking
+[33m400a4ea[m HEAD@{2026-12-15 14:17:58 +0530}: commit: feat: add new database tables and columns for workout management
+[33m4dbef02[m HEAD@{2026-12-15 14:16:37 +0530}: commit: feat: add @expo/metro-runtime to devDependencies in package.json
+[33m59352f0[m HEAD@{2026-12-15 14:16:26 +0530}: commit: feat: add @expo/metro-runtime dependency to package-lock.json
+[33m5c4948e[m HEAD@{2026-12-15 14:16:13 +0530}: commit: feat: add initial metro.config.js to support wasm asset extensions
+[33ma036d8f[m HEAD@{2026-12-11 11:23:14 +0530}: commit: Refactor code structure and remove redundant changes
+[33m3ccce82[m HEAD@{2026-12-06 17:26:00 +0530}: commit: Complete FORGE Stage 1 foundation
+[33m3cae6c5[m HEAD@{2026-12-06 17:23:40 +0530}: commit: test: add SQLite schema integration tests for database migration
+[33mccea918[m HEAD@{2026-12-06 14:19:30 +0530}: commit: refactor: update NotFoundScreen layout and text for clarity
+[33m002b2a7[m HEAD@{2026-12-06 14:19:13 +0530}: commit: refactor: remove ModalScreen component and its associated styles
+[33ma9eb572[m HEAD@{2026-12-06 14:18:54 +0530}: commit: refactor: replace icon strings with SymbolView components in TabLayout
+[33mf8e6fe9[m HEAD@{2026-12-06 14:18:33 +0530}: commit: feat: add navigation links for training and meal logging in HomeScreen
+[33mc5beb91[m HEAD@{2026-12-06 14:18:16 +0530}: commit: fix: correct contraction in help link text for clarity
+[33md387bce[m HEAD@{2026-12-06 14:18:01 +0530}: commit: refactor: remove TabTwoScreen component and its associated styles
+[33m94be0be[m HEAD@{2026-12-06 14:17:45 +0530}: commit: refactor: update type imports for Text and View components in Themed
+[33m001f87e[m HEAD@{2026-12-06 14:17:13 +0530}: commit: refactor: simplify useClientOnlyValue by removing state management
+[33mb44170f[m HEAD@{2026-12-06 14:16:56 +0530}: commit: feat: update Page component to use SafeAreaView for improved layout
+[33m3839c29[m HEAD@{2026-12-06 14:16:40 +0530}: commit: refactor: remove abstract Repository class and export Repository from base
+[33mf12d1da[m HEAD@{2026-12-06 14:16:24 +0530}: commit: feat: implement abstract Repository class for database interaction
+[33m021b6f8[m HEAD@{2026-12-06 14:16:10 +0530}: commit: test: add migration tests for database schema and versioning
+[33mbd3cc41[m HEAD@{2026-12-06 13:50:06 +0530}: commit (initial): feat: initialize FORGE foundation
