@@ -3,6 +3,8 @@ import { createId } from '@/src/utils/id';
 import { MEAL_CATEGORIES, type DailyNutrition, type Food, type FoodLog, type MealCategory, type MealSummary, type NutritionTarget, type WaterLog } from '../types';
 import { calculateNutrition, validateQuantityGrams } from '../services/calculations';
 import { buildWeeklyNutrition, weekDateKeys } from '../services/analytics';
+import { dateFromKey, localDateKey } from '@/src/utils/dates';
+import type { MealLogFoodInput } from '../services/foodLogging';
 
 type ProfileRow = { id: string };
 type LoggedRow = { id: string; food_id: string; food_name: string; meal_category: string; quantity_grams: number | null; calories_snapshot: number; protein_g_snapshot: number; carbs_g_snapshot: number; fat_g_snapshot: number; fiber_g_snapshot: number | null; logged_at: string; snapshot_complete: number };
@@ -36,6 +38,26 @@ function validateTargets(input: Omit<NutritionTarget, 'effective_from'>): void {
   for (const [name, value] of Object.entries(input)) {
     if (!Number.isFinite(value) || value <= 0 || value > 100_000) throw new Error(`${name.replaceAll('_', ' ')} must be greater than zero.`);
   }
+}
+
+function validateLocalDate(date: string): void {
+  try {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || localDateKey(dateFromKey(date)) !== date) throw new Error('Invalid local calendar date.');
+  } catch (error) {
+    throw new Error('Enter a valid local calendar date.', { cause: error });
+  }
+}
+
+function validateMealFood(food: MealLogFoodInput): void {
+  if (!food.name.trim()) throw new Error('Food name is required.');
+  validateQuantityGrams(food.quantityGrams);
+  for (const [name, value] of Object.entries(food.nutritionPer100g)) {
+    if (value === null && name === 'fiberGrams') continue;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100_000) {
+      throw new Error(`${name.replace('Grams', '').replace(/([A-Z])/g, ' $1')} must be a valid non-negative number.`);
+    }
+  }
+  if (!food.id.trim()) throw new Error('Food item identifier is required.');
 }
 
 export class NutritionRepository extends Repository {
@@ -116,6 +138,7 @@ export class NutritionRepository extends Repository {
 
   async updateFoodLog(id: string, category: MealCategory, quantityGrams: number, date: string): Promise<void> {
     validateQuantityGrams(quantityGrams);
+    validateLocalDate(date);
     const profileId = await this.ensureLocalProfile();
     try {
       await this.db.withTransactionAsync(async () => {
@@ -150,7 +173,135 @@ export class NutritionRepository extends Repository {
 
   async deleteFoodLog(id: string): Promise<void> {
     const profileId = await this.ensureLocalProfile();
-    await this.db.runAsync('DELETE FROM food_logs WHERE id = ? AND meal_id IN (SELECT id FROM meals WHERE profile_id = ?)', id, profileId);
+    await this.db.withTransactionAsync(async () => {
+      const meal = await this.db.getFirstAsync<{ meal_id: string }>('SELECT meal_id FROM food_logs WHERE id = ? AND meal_id IN (SELECT id FROM meals WHERE profile_id = ?)', id, profileId);
+      if (!meal) return;
+      await this.db.runAsync('DELETE FROM food_logs WHERE id = ?', id);
+      await this.db.runAsync('DELETE FROM meals WHERE id = ? AND NOT EXISTS (SELECT 1 FROM food_logs WHERE meal_id = ?)', meal.meal_id, meal.meal_id);
+    });
+  }
+
+  async saveMealLogs(input: { category: MealCategory; date: string; submissionId: string; foods: readonly MealLogFoodInput[] }): Promise<{ logIds: string[]; duplicate: boolean }> {
+    if (!MEAL_CATEGORIES.includes(input.category)) throw new Error('Choose a valid meal category.');
+    validateLocalDate(input.date);
+    if (!/^[A-Za-z0-9_-]{8,128}$/.test(input.submissionId)) throw new Error('Meal submission identifier is invalid.');
+    if (input.foods.length === 0 || input.foods.length > 100) throw new Error('Add between 1 and 100 food items.');
+    input.foods.forEach(validateMealFood);
+    const profileId = await this.ensureLocalProfile();
+    const logIds = input.foods.map((_, index) => `foodlog_${input.submissionId}_${index}`);
+    try {
+      let duplicate = false;
+      await this.db.withTransactionAsync(async () => {
+        const placeholders = logIds.map(() => '?').join(', ');
+        const existing = await this.db.getAllAsync<{ id: string }>(`SELECT id FROM food_logs WHERE id IN (${placeholders})`, ...logIds);
+        if (existing.length === logIds.length) { duplicate = true; return; }
+        if (existing.length > 0) throw new Error('Meal submission is incomplete; no additional items were saved.');
+
+        const now = new Date().toISOString();
+        let meal = await this.db.getFirstAsync<{ id: string }>(
+          'SELECT id FROM meals WHERE profile_id = ? AND name = ? COLLATE NOCASE AND local_date = ? ORDER BY created_at LIMIT 1',
+          profileId, input.category, input.date,
+        );
+        if (!meal) {
+          const mealId = createId('meal');
+          await this.db.runAsync('INSERT INTO meals (id, profile_id, name, logged_at, local_date) VALUES (?, ?, ?, ?, ?)', mealId, profileId, input.category, now, input.date);
+          meal = { id: mealId };
+        }
+
+        for (const [index, item] of input.foods.entries()) {
+          let foodId = item.catalogFoodId;
+          if (foodId) {
+            const saved = await this.db.getFirstAsync<{ id: string }>('SELECT id FROM foods WHERE id = ?', foodId);
+            if (!saved) throw new Error('A selected catalog food is no longer available.');
+          } else {
+            foodId = createId('logged-food');
+            await this.db.runAsync(
+              `INSERT INTO foods (id, name, brand, category, calories, protein_g, carbs_g, fat_g, fiber_g, serving_label, serving_grams, source, is_custom, preparation_state, approximate)
+               VALUES (?, ?, ?, 'Other', ?, ?, ?, ?, ?, '100 g', 100, ?, 1, 'as logged', ?)` ,
+              foodId, item.name.trim(), item.brand, item.nutritionPer100g.calories, item.nutritionPer100g.proteinGrams,
+              item.nutritionPer100g.carbohydrateGrams, item.nutritionPer100g.fatGrams, item.nutritionPer100g.fiberGrams,
+              item.source === 'photo-mock' ? 'Photo estimate (development mock)' : item.source === 'barcode-mock' ? 'Barcode fixture (development mock)' : item.source === 'manual' ? 'User entered' : 'User catalog',
+              item.source === 'photo-mock' || item.source === 'barcode-mock' ? 1 : 0,
+            );
+          }
+          const snapshot = calculateNutrition({
+            calories: item.nutritionPer100g.calories, protein_g: item.nutritionPer100g.proteinGrams,
+            carbs_g: item.nutritionPer100g.carbohydrateGrams, fat_g: item.nutritionPer100g.fatGrams,
+            fiber_g: item.nutritionPer100g.fiberGrams,
+          }, item.quantityGrams);
+          await this.db.runAsync(
+            `INSERT INTO food_logs (id, meal_id, food_id, quantity, quantity_grams, food_name_snapshot, calories_snapshot, protein_g_snapshot, carbs_g_snapshot, fat_g_snapshot, fiber_g_snapshot, logged_at, local_date, snapshot_complete)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)` ,
+            logIds[index], meal.id, foodId, item.quantityGrams, item.quantityGrams, item.name.trim(), snapshot.calories,
+            snapshot.protein, snapshot.carbs, snapshot.fat, snapshot.fiber, now, input.date,
+          );
+        }
+      });
+      return { logIds, duplicate };
+    } catch (error) {
+      if (error instanceof Error && (error.message.includes('selected catalog food') || error.message.includes('submission is incomplete'))) throw error;
+      throw new Error('Could not save this meal. No food items were added.', { cause: error });
+    }
+  }
+
+  async updateFoodLogSnapshot(input: { id: string; category: MealCategory; date: string; food: MealLogFoodInput }): Promise<void> {
+    validateLocalDate(input.date);
+    validateMealFood(input.food);
+    if (!MEAL_CATEGORIES.includes(input.category)) throw new Error('Choose a valid meal category.');
+    const profileId = await this.ensureLocalProfile();
+    try {
+      await this.db.withTransactionAsync(async () => {
+        const existing = await this.db.getFirstAsync<{ meal_id: string; food_id: string }>(
+          'SELECT fl.meal_id, fl.food_id FROM food_logs fl JOIN meals m ON m.id = fl.meal_id WHERE fl.id = ? AND m.profile_id = ?', input.id, profileId,
+        );
+        if (!existing) throw new Error('Food log not found.');
+        let meal = await this.db.getFirstAsync<{ id: string }>(
+          'SELECT id FROM meals WHERE profile_id = ? AND name = ? COLLATE NOCASE AND local_date = ? ORDER BY created_at LIMIT 1', profileId, input.category, input.date,
+        );
+        const now = new Date().toISOString();
+        if (!meal) {
+          const mealId = createId('meal');
+          await this.db.runAsync('INSERT INTO meals (id, profile_id, name, logged_at, local_date) VALUES (?, ?, ?, ?, ?)', mealId, profileId, input.category, now, input.date);
+          meal = { id: mealId };
+        }
+        const nutrients = calculateNutrition({
+          calories: input.food.nutritionPer100g.calories, protein_g: input.food.nutritionPer100g.proteinGrams,
+          carbs_g: input.food.nutritionPer100g.carbohydrateGrams, fat_g: input.food.nutritionPer100g.fatGrams,
+          fiber_g: input.food.nutritionPer100g.fiberGrams,
+        }, input.food.quantityGrams);
+        await this.db.runAsync(
+          `UPDATE food_logs SET meal_id = ?, quantity = ?, quantity_grams = ?, food_name_snapshot = ?, calories_snapshot = ?, protein_g_snapshot = ?, carbs_g_snapshot = ?, fat_g_snapshot = ?, fiber_g_snapshot = ?, logged_at = ?, local_date = ?, snapshot_complete = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+          meal.id, input.food.quantityGrams, input.food.quantityGrams, input.food.name.trim(), nutrients.calories, nutrients.protein, nutrients.carbs, nutrients.fat, nutrients.fiber, now, input.date, input.id,
+        );
+        if (meal.id !== existing.meal_id) await this.db.runAsync('DELETE FROM meals WHERE id = ? AND NOT EXISTS (SELECT 1 FROM food_logs WHERE meal_id = ?)', existing.meal_id, existing.meal_id);
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message === 'Food log not found.') throw error;
+      throw new Error('Could not update this food log.', { cause: error });
+    }
+  }
+
+  async moveMealCategory(date: string, from: MealCategory, to: MealCategory): Promise<void> {
+    validateLocalDate(date);
+    if (!MEAL_CATEGORIES.includes(from) || !MEAL_CATEGORIES.includes(to)) throw new Error('Choose a valid meal category.');
+    if (from === to) return;
+    const profileId = await this.ensureLocalProfile();
+    await this.db.withTransactionAsync(async () => {
+      const source = await this.db.getFirstAsync<{ id: string }>('SELECT id FROM meals WHERE profile_id = ? AND name = ? COLLATE NOCASE AND local_date = ?', profileId, from, date);
+      if (!source) return;
+      const target = await this.db.getFirstAsync<{ id: string }>('SELECT id FROM meals WHERE profile_id = ? AND name = ? COLLATE NOCASE AND local_date = ?', profileId, to, date);
+      if (target) {
+        await this.db.runAsync('UPDATE food_logs SET meal_id = ?, updated_at = CURRENT_TIMESTAMP WHERE meal_id = ?', target.id, source.id);
+        await this.db.runAsync('DELETE FROM meals WHERE id = ?', source.id);
+      } else await this.db.runAsync('UPDATE meals SET name = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', to, source.id);
+    });
+  }
+
+  async deleteMeal(date: string, category: MealCategory): Promise<void> {
+    validateLocalDate(date);
+    if (!MEAL_CATEGORIES.includes(category)) throw new Error('Choose a valid meal category.');
+    const profileId = await this.ensureLocalProfile();
+    await this.db.runAsync('DELETE FROM meals WHERE profile_id = ? AND name = ? COLLATE NOCASE AND local_date = ?', profileId, category, date);
   }
 
   async addWater(quantityMl: number, date: string): Promise<string> {
