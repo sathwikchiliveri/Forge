@@ -5,6 +5,8 @@ import { ActionButton, Card, Heading, Page } from '@/src/components/ui';
 import { useForgeTheme } from '@/src/theme/ThemeProvider';
 import { radii, type ForgePalette } from '@/src/theme';
 import { chooseFoodImage, FoodImagePickerError, foodImageSelectionReducer, initialFoodImageSelection, type FoodImageSource, type SelectedFoodImage } from '../services/foodImagePicker';
+import { buildFoodRecognitionParams, FOOD_RECOGNITION_ROUTE } from '../services/foodRecognitionNavigation';
+import { useLocalSearchParams } from 'expo-router';
 
 const stylesFor = (palette: ForgePalette) => StyleSheet.create({
   content: { flexGrow: 1, paddingBottom: 28, gap: 18 },
@@ -23,6 +25,7 @@ export default function FoodImageCaptureScreen({ onContinue }: { onContinue?: (i
   const { palette } = useForgeTheme();
   const styles = stylesFor(palette);
   const router = useRouter();
+  const { date } = useLocalSearchParams<{ date?: string }>();
   const [state, dispatch] = useReducer(foodImageSelectionReducer, initialFoodImageSelection);
 
   async function openPicker(source: FoodImageSource) {
@@ -42,7 +45,7 @@ export default function FoodImageCaptureScreen({ onContinue }: { onContinue?: (i
       onContinue(state.image);
       return;
     }
-    router.navigate({ pathname: '/(tabs)/nutrition', params: { foodImageUri: state.image.uri } });
+    router.push({ pathname: FOOD_RECOGNITION_ROUTE, params: buildFoodRecognitionParams(state.image, Array.isArray(date) ? date[0] : date) });
   }
 
   return <Page><ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
